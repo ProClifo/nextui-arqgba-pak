@@ -1,8 +1,8 @@
 name: Release
 
-# Every push to main builds armGBA.pak.zip. When the version in pak.json has no
+# Every push to main builds arqGBA.pak.zip. When the version in pak.json has no
 # matching release yet, that build is published as a GitHub Release, which is
-# what Pak Store downloads (pak.json -> release_filename: armGBA.pak.zip).
+# what Pak Store downloads (pak.json -> release_filename: arqGBA.pak.zip).
 on:
   push:
     branches: [main]
@@ -41,11 +41,11 @@ jobs:
             echo "release=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Download armGBA.pak.zip
+      - name: Download arqGBA.pak.zip
         if: steps.gate.outputs.release == 'true'
         uses: actions/download-artifact@v4
         with:
-          name: armGBA-pak-zip
+          name: arqGBA-pak-zip
 
       - name: Build release notes from the pak.json changelog
         if: steps.gate.outputs.release == 'true'
@@ -68,10 +68,10 @@ jobs:
           VERSION: ${{ needs.build.outputs.version }}
         run: |
           set -euo pipefail
-          test -f armGBA.pak.zip
-          gh release create "$VERSION" armGBA.pak.zip \
+          test -f arqGBA.pak.zip
+          gh release create "$VERSION" arqGBA.pak.zip \
             --target "$GITHUB_SHA" \
-            --title "armGBA $VERSION" \
+            --title "arqGBA $VERSION" \
             --notes-file notes.md
           echo "Published $VERSION"
           gh release view "$VERSION" --json assets --jq '.assets[].name'

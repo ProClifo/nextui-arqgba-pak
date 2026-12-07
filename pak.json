@@ -1,11 +1,11 @@
 {
-  "name": "armGBA",
-  "version": "v1.1.0",
+  "name": "arqGBA",
+  "version": "v1.2.0",
   "type": "EMU",
-  "description": "armGBA libretro core for Game Boy Advance, Game Boy, Game Boy Color, and Mega Duck, with an ARM64 recompiler for low-power handhelds.",
+  "description": "arqGBA (formerly armGBA) libretro core for Game Boy Advance, Game Boy, Game Boy Color, and Mega Duck, with an ARM64 recompiler for low-power handhelds.",
   "author": "bmpriest",
-  "repo_url": "https://github.com/bmpriest/nextui-armgba-pak",
-  "release_filename": "armGBA.pak.zip",
+  "repo_url": "https://github.com/bmpriest/nextui-arqgba-pak",
+  "release_filename": "arqGBA.pak.zip",
   "screenshots": [],
   "platforms": [
     "tg5040",
@@ -14,7 +14,8 @@
     "h700"
   ],
   "changelog": {
-    "v1.1.0": "armGBA 2.1 core (upstream v2.1, a7eb554). Game Boy and Game Boy Color now run on armGBA's own armGB core instead of Gambatte, Game Boy cheats are supported, and GBA idle loops are faster. Game Boy and Game Boy Color save states from earlier versions don't load; in-game saves carry over. Netplay with spruce needs armGBA 2.1 on the spruce device too.",
+    "v1.2.0": "Renamed arqGBA.pak, after upstream's new name. Netplay with spruce will work as before. The Options menu now aligns with NextUI.",
+    "v1.1.0": "armGBA 2.1 core (upstream v2.1, a7eb554). Game Boy and Game Boy Color now run on armGBA's own armGB core instead of Gambatte, Game Boy cheats are supported, and GBA idle loops are faster. Netplay with spruce needs armGBA 2.1 on the spruce device too.",
     "v1.0.0": "Initial release. armGBA 1.6 core pinned to upstream edc2e21, the build spruce ships, so NextUI and spruce devices can play together over Netplay."
   }
 }

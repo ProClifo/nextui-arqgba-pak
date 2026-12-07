@@ -1,17 +1,21 @@
 ###########################################################
-# NextUI armGBA Pak — armGBA libretro core
+# NextUI arqGBA Pak — the armGBA libretro core, renamed arqGBA upstream
 ###########################################################
 
 # Core source
-# Pinned to the armGBA 2.1 release (tag v2.1, 8fa0b2e). Netplay.pak pairs a
+# Pinned to the armGBA 2.1 release (tag v2.1, a7eb554). Netplay.pak pairs a
 # NextUI device with a spruce one only when both report the same
 # library_version and state size, so spruce devices must run 2.1 too.
-ARMGBA_REPO   := https://github.com/MagnominusGit/armGBA.git
+ARMGBA_REPO   := https://github.com/Arqulation/arqGBA.git
 ARMGBA_HASH   := a7eb55418099891784e04c6a62e5d6eca103ae85
+# The pak is named arqGBA, after upstream's new name. The core inside is still
+# the 2.1 release, which names itself armGBA (armgba_libretro.so, EMU_EXE
+# armgba, armgba_* options): Netplay.pak finds the core by those names, so
+# they change only when the pak moves to a release built as arq_gba.
 CORE_SONAME   := armgba_libretro.so
 
 # Pak metadata
-PAK_NAME         := armGBA
+PAK_NAME         := arqGBA
 RELEASE_FILENAME := $(PAK_NAME).pak.zip
 
 # Directories
@@ -21,6 +25,7 @@ UNIVERSAL_DIR := $(BUILD_DIR)/universal
 PAK_DIR       := $(UNIVERSAL_DIR)/$(PAK_NAME).pak
 CACHE_DIR     := .cache/armGBA
 SENTINEL      := .cache/.armgba-$(ARMGBA_HASH)
+PATCHES       := $(sort $(wildcard patches/*.patch))
 
 # One pinned image builds the core for tg5040, tg5050, my355, and h700.
 # Its glibc 2.28 sysroot is older than every supported firmware
@@ -47,9 +52,11 @@ MY355_FLAGS  := -mcpu=cortex-a55 -mtune=cortex-a55
 # armGBA is C-only since 2.1, so there are no C++ flags to set.
 # Only the libretro core is built: the armulators submodule and the SDL app
 # (ARMGBA_SDL) are not needed.
+# ARMGBA_NEXTUI_MENU turns on patches/nextui-options-menu.patch, which fits
+# armGBA's option visibility to NextUI's Options menu (see the patch).
 # compat/gcc8-compat.h supplies the GCC 9+ features armGBA uses that the
 # toolchain's GCC 8.3 lacks; it is force-included into C sources only.
-RELEASE_CFLAGS = -O3 -DNDEBUG $(1) -fomit-frame-pointer
+RELEASE_CFLAGS = -O3 -DNDEBUG $(1) -fomit-frame-pointer -DARMGBA_NEXTUI_MENU
 GCC8_COMPAT    := -include /workspace/compat/gcc8-compat.h
 CMAKE_FLAGS    := -G Ninja -DCMAKE_BUILD_TYPE=Release -DARMGBA_JIT=ON -DARMGBA_SDL=OFF
 
@@ -66,7 +73,7 @@ JOBS := $$(nproc)
 all: package
 
 help:
-	@echo "NextUI armGBA Pak build system"
+	@echo "NextUI arqGBA Pak build system"
 	@echo ""
 	@echo "Targets:"
 	@echo "  make package          Build the universal core and create $(RELEASE_FILENAME)"
@@ -81,12 +88,13 @@ help:
 	@echo "  make distclean        Remove build artifacts and cached source"
 
 ###########################################################
-# Source checkout — pinned to ARMGBA_HASH for reproducibility
+# Source checkout — pinned to ARMGBA_HASH for reproducibility, then
+# patches/*.patch applied in order. Changing a patch checks out again.
 ###########################################################
 
 checkout: $(SENTINEL)
 
-$(SENTINEL):
+$(SENTINEL): $(PATCHES)
 	@echo "==> Checking out armGBA @ $(ARMGBA_HASH)"
 	@mkdir -p .cache
 	@if [ ! -d "$(CACHE_DIR)/.git" ]; then \
@@ -94,7 +102,11 @@ $(SENTINEL):
 	fi
 	@cd $(CACHE_DIR) && \
 		git fetch --depth=1 origin $(ARMGBA_HASH) && \
-		git checkout $(ARMGBA_HASH)
+		git checkout -f $(ARMGBA_HASH)
+	@for patch in $(PATCHES); do \
+		echo "==> Applying $$patch"; \
+		git -C $(CACHE_DIR) apply --whitespace=nowarn "$(CURDIR)/$$patch" || exit 1; \
+	done
 	@rm -f .cache/.armgba-*
 	@touch $(SENTINEL)
 
@@ -163,7 +175,7 @@ package: universal
 	@rm -rf "$(PAK_DIR)"
 	@mkdir -p "$(PAK_DIR)" "$(DIST_DIR)"
 	@cp launch.sh default.cfg pak.json LICENSE "$(PAK_DIR)/"
-	@cp "$(CACHE_DIR)/LICENSE" "$(PAK_DIR)/LICENSE.armGBA"
+	@cp "$(CACHE_DIR)/LICENSE" "$(PAK_DIR)/LICENSE.arqGBA"
 	@cp "$(UNIVERSAL_DIR)/$(CORE_SONAME)" "$(PAK_DIR)/"
 	@chmod 755 "$(PAK_DIR)/launch.sh"
 	@rm -f "$(DIST_DIR)/$(RELEASE_FILENAME)"

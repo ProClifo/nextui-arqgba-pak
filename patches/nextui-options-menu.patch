@@ -1,0 +1,243 @@
+# Fits armGBA's options to NextUI's Options menu (built with -DARMGBA_NEXTUI_MENU; without it
+# the core is unchanged). NextUI asks the core which options show only as the Options menu opens,
+# so an option revealed by another option's value (LCD Effects' settings, Clock Speed, the link
+# options) stayed hidden; with this, an option shows whenever the game has it. NextUI also lists
+# every category, even one with nothing in it, so categories with no option shown are left out.
+diff --git a/libretro/options.c b/libretro/options.c
+index dc009df..1ff0940 100644
+--- a/libretro/options.c
++++ b/libretro/options.c
+@@ -578,18 +578,31 @@ bool adapterWanted(int count) {
+ // Hides the options that do nothing for the game and Link Mode. RetroArch calls it when an option
+ // changes, before the core has read it, so it reads the options itself; returns whether that changed
+ // which are shown.
++#ifdef ARMGBA_NEXTUI_MENU
++// NextUI asks which options show only as its Options menu opens, so an option that another
++// option's value shows would stay hidden after that value changes, until the menu is opened again.
++// There, an option shows whenever the game has it, whatever the other options say.
++#define SETTING(condition) true
++// The keys showOptions last showed or hid, in optionsShown's order.
++static const char* optionsShownKeys[COUNT(optionsShown)];
++static size_t optionsShownCount;
++static bool pruneCategories(bool optionsChanged);
++#else
++#define SETTING(condition) (condition)
++#endif
++
+ bool showOptions(void) {
+ 	bool const advance = gba && !gameBoy;
+ 	int const devices = advance ? gba->gpio.devices : 0;
+-	bool const together = togetherWanted();
+-	bool const linked = together || separateWanted();
+-	bool const effects = optionIs("armgba_lcd_effects", "enabled");
+-	bool const scaled = effects && !optionIs("armgba_lcd_grid", "disabled");
++	bool const together = !actionReplayLoaded && !megaDuckGame && SETTING(togetherWanted());
++	bool const linked = SETTING(together || separateWanted());
++	bool const effects = SETTING(optionIs("armgba_lcd_effects", "enabled"));
++	bool const scaled = SETTING(effects && !optionIs("armgba_lcd_grid", "disabled"));
+ 	enum LibretroGbClock const gbClock = gameBoy ? libretroGbClock() : LIBRETRO_GB_NO_CLOCK;
+ 	bool const clock = devices & HW_RTC || gbClock;
+-	bool const gameTime = optionIs("armgba_clock_source", "game");
+-	bool const layers = optionIs("armgba_layer_selection", "enabled");
+-	bool const channels = optionIs("armgba_channel_selection", "enabled");
++	bool const gameTime = SETTING(optionIs("armgba_clock_source", "game"));
++	bool const layers = SETTING(optionIs("armgba_layer_selection", "enabled"));
++	bool const channels = SETTING(optionIs("armgba_channel_selection", "enabled"));
+ 	const struct {
+ 		const char* key;
+ 		bool shown;
+@@ -597,7 +610,7 @@ bool showOptions(void) {
+ 		{ "armgba_skip_bios", !gameBoy },
+ 		{ "armgba_bios", !gameBoy },
+ 		{ "armgba_cpu_clock", true },
+-		{ "armgba_cpu_clock_boot", !optionIs("armgba_cpu_clock", "100") },
++		{ "armgba_cpu_clock_boot", SETTING(!optionIs("armgba_cpu_clock", "100")) },
+ 		{ "armgba_cpu_core", !gameBoy },
+ 		{ "armgba_low_memory", !gameBoy },
+ 		{ "armgba_clock_source", clock },
+@@ -605,7 +618,7 @@ bool showOptions(void) {
+ 		{ "armgba_clock_days", clock && gbClock != LIBRETRO_GB_HUC3_CLOCK },
+ 		{ "armgba_clock_hours", clock && gbClock != LIBRETRO_GB_HUC3_CLOCK },
+ 		{ "armgba_clock_reset_allowed", gbClock == LIBRETRO_GB_MBC3_CLOCK || devices & HW_RTC },
+-		{ "armgba_clock_reset", (gbClock == LIBRETRO_GB_MBC3_CLOCK || devices & HW_RTC) && optionIs("armgba_clock_reset_allowed", "enabled") },
++		{ "armgba_clock_reset", (gbClock == LIBRETRO_GB_MBC3_CLOCK || devices & HW_RTC) && SETTING(optionIs("armgba_clock_reset_allowed", "enabled")) },
+ 		{ "armgba_threaded_video", !gameBoy },
+ 		{ "armgba_threaded_audio", !gameBoy },
+ 		{ "armgba_fast_forward_skip", !gameBoy },
+@@ -623,27 +636,27 @@ bool showOptions(void) {
+ 		{ "armgba_channel_direct_a", !gameBoy && channels },
+ 		{ "armgba_channel_direct_b", !gameBoy && channels },
+ 		{ "armgba_fast_flash_saves", !gameBoy },
+-		{ "armgba_video_threads", !gameBoy && threadedVideo },
+-		{ "armgba_batched_drawing", !gameBoy && !threadedVideo },
++		{ "armgba_video_threads", !gameBoy && SETTING(threadedVideo) },
++		{ "armgba_batched_drawing", !gameBoy && SETTING(!threadedVideo) },
+ 		{ "armgba_lcd_ghosting", effects },
+ 		{ "armgba_lcd_grid", effects },
+-		{ "armgba_lcd_screen", effects && optionIs("armgba_lcd_grid", "fit") },
+-		{ "armgba_lcd_width_hundreds", effects && optionIs("armgba_lcd_grid", "fit") && optionIs("armgba_lcd_screen", "custom") },
+-		{ "armgba_lcd_width_tens", effects && optionIs("armgba_lcd_grid", "fit") && optionIs("armgba_lcd_screen", "custom") },
+-		{ "armgba_lcd_width_ones", effects && optionIs("armgba_lcd_grid", "fit") && optionIs("armgba_lcd_screen", "custom") },
+-		{ "armgba_lcd_height_hundreds", effects && optionIs("armgba_lcd_grid", "fit") && optionIs("armgba_lcd_screen", "custom") },
+-		{ "armgba_lcd_height_tens", effects && optionIs("armgba_lcd_grid", "fit") && optionIs("armgba_lcd_screen", "custom") },
+-		{ "armgba_lcd_height_ones", effects && optionIs("armgba_lcd_grid", "fit") && optionIs("armgba_lcd_screen", "custom") },
++		{ "armgba_lcd_screen", effects && SETTING(optionIs("armgba_lcd_grid", "fit")) },
++		{ "armgba_lcd_width_hundreds", effects && SETTING(optionIs("armgba_lcd_grid", "fit") && optionIs("armgba_lcd_screen", "custom")) },
++		{ "armgba_lcd_width_tens", effects && SETTING(optionIs("armgba_lcd_grid", "fit") && optionIs("armgba_lcd_screen", "custom")) },
++		{ "armgba_lcd_width_ones", effects && SETTING(optionIs("armgba_lcd_grid", "fit") && optionIs("armgba_lcd_screen", "custom")) },
++		{ "armgba_lcd_height_hundreds", effects && SETTING(optionIs("armgba_lcd_grid", "fit") && optionIs("armgba_lcd_screen", "custom")) },
++		{ "armgba_lcd_height_tens", effects && SETTING(optionIs("armgba_lcd_grid", "fit") && optionIs("armgba_lcd_screen", "custom")) },
++		{ "armgba_lcd_height_ones", effects && SETTING(optionIs("armgba_lcd_grid", "fit") && optionIs("armgba_lcd_screen", "custom")) },
+ 		{ "armgba_lcd_gaps", scaled },
+ 		{ "armgba_lcd_subpixels", scaled && lcdHasSubpixels() },
+ 		{ "armgba_lcd_shadow", scaled && libretroLcdShadow() },
+-		{ "armgba_lcd_shadow_distance", scaled && libretroLcdShadow() && !optionIs("armgba_lcd_shadow", "off") },
++		{ "armgba_lcd_shadow_distance", scaled && libretroLcdShadow() && SETTING(!optionIs("armgba_lcd_shadow", "off")) },
+ 		{ "armgba_color_correction", !gameBoy },
+ 		// LCD Scale turns HD off, so while it's on HD isn't shown, and comes back as it was.
+-		{ "armgba_hd_affine", !gameBoy && !scaled },
++		{ "armgba_hd_affine", !gameBoy && SETTING(!scaled) },
+ 		{ "armgba_solar_sensor", !gameBoy && (!advance || devices & HW_LIGHT_SENSOR) },
+ 		{ "armgba_gb_tilt", (!gameBoy && !advance) || devices & (HW_TILT | HW_GYRO) || (gameBoy && tiltCartridge) },
+-		{ "armgba_motion_rotation", ((!gameBoy && !advance) || devices & HW_TILT || (gameBoy && tiltCartridge)) && optionIs("armgba_gb_tilt", "device") },
++		{ "armgba_motion_rotation", ((!gameBoy && !advance) || devices & HW_TILT || (gameBoy && tiltCartridge)) && SETTING(optionIs("armgba_gb_tilt", "device")) },
+ 		{ "armgba_link_port", !gameBoy && linked },
+ 		{ "armgba_gb_model", !advance && !megaDuckGame },
+ 		{ "armgba_gb_boot_rom", !advance && !megaDuckGame },
+@@ -665,23 +678,23 @@ bool showOptions(void) {
+ 		{ "armgba_action_replay_button", replayHasButton() },
+ 		{ "armgba_gb_color_correction", !advance },
+ 		{ "armgba_gb_audio_filter", !advance },
+-		{ "armgba_gba_audio_output", advance || !gameBoy || (!megaDuckGame && (gbOnAdvance || optionIs("armgba_gb_model", "Game Boy Advance"))) },
++		{ "armgba_gba_audio_output", advance || !gameBoy || (!megaDuckGame && (gbOnAdvance || SETTING(optionIs("armgba_gb_model", "Game Boy Advance")))) },
+ 		{ "armgba_gb_screen", !advance },
+ 		{ "armgba_gb_contrast", lcdCastsShadow() },
+-		{ "armgba_gb_advance_border", !advance && !megaDuckGame && (gbOnAdvance || optionIs("armgba_gb_model", "Game Boy Advance")) },
+-		{ "armgba_gb_advance_panel", !advance && !megaDuckGame && (gbOnAdvance || optionIs("armgba_gb_model", "Game Boy Advance")) },
++		{ "armgba_gb_advance_border", !advance && !megaDuckGame && (gbOnAdvance || SETTING(optionIs("armgba_gb_model", "Game Boy Advance"))) },
++		{ "armgba_gb_advance_panel", !advance && !megaDuckGame && (gbOnAdvance || SETTING(optionIs("armgba_gb_model", "Game Boy Advance"))) },
+ 		{ "armgba_lcd_interleave", effects && lcdHasSubpixels() },
+-		{ "armgba_lcd_threads", effects && (!optionIs("armgba_lcd_ghosting", "disabled") || !optionIs("armgba_lcd_grid", "disabled") || optionIs("armgba_lcd_interleave", "enabled")) },
++		{ "armgba_lcd_threads", effects && SETTING(!optionIs("armgba_lcd_ghosting", "disabled") || !optionIs("armgba_lcd_grid", "disabled") || optionIs("armgba_lcd_interleave", "enabled")) },
+ 		{ "armgba_gb_link_port", !advance && together },
+-		{ "armgba_gb_link_timing", !advance && separateWanted() },
+-		{ "armgba_gb_printer", !advance && optionIs("armgba_link_mode", "off") },
++		{ "armgba_gb_link_timing", !advance && SETTING(separateWanted()) },
++		{ "armgba_gb_printer", !advance && SETTING(optionIs("armgba_link_mode", "off")) },
+ 		{ "armgba_link_players", together },
+ 		{ "armgba_link_screens", together },
+ 		{ "armgba_link_l2", together },
+ 		{ "armgba_r2_follows", together },
+ 		{ "armgba_player_numbers", together },
+-		{ "armgba_switch_controller", together || optionIs("armgba_shared_controls", "pass around") },
+-		{ "armgba_shared_controls", optionIs("armgba_link_mode", "off") },
++		{ "armgba_switch_controller", SETTING(together || optionIs("armgba_shared_controls", "pass around")) },
++		{ "armgba_shared_controls", SETTING(optionIs("armgba_link_mode", "off")) },
+ 		{ "armgba_player2_game", together },
+ 		{ "armgba_new_save", together },
+ 		{ "armgba_load_into", together && !noGameLoaded() && !netplaySeen && !linkSession() },
+@@ -692,13 +705,17 @@ bool showOptions(void) {
+ 		{ "armgba_player1_saves", !noGameLoaded() },
+ 		{ "armgba_keep_progress", !noGameLoaded() },
+ 		{ "armgba_list_saves", !noGameLoaded() },
+-		{ "armgba_link_cartridge", advance && !actionReplayLoaded && (separateWanted() || gamecubeWanted()) },
+-		{ "armgba_gamecube_address", advance && gamecubeWanted() },
++		{ "armgba_link_cartridge", advance && !actionReplayLoaded && SETTING(separateWanted() || gamecubeWanted()) },
++		{ "armgba_gamecube_address", advance && SETTING(gamecubeWanted()) },
+ 	};
+ 	enum { OPTIONS = COUNT(options) };
+ 	_Static_assert(OPTIONS <= COUNT(optionsShown), "optionsShown has room for every option shown and hidden here");
+ 	bool changed = false;
+ 	for (int i = 0; i < OPTIONS; ++i) {
++#ifdef ARMGBA_NEXTUI_MENU
++		optionsShownKeys[i] = options[i].key;
++		optionsShownCount = OPTIONS;
++#endif
+ 		if (!optionsShownSet || optionsShown[i] != options[i].shown) {
+ 			optionsShown[i] = options[i].shown;
+ 			struct retro_core_option_display display = { options[i].key, options[i].shown };
+@@ -707,9 +724,84 @@ bool showOptions(void) {
+ 		}
+ 	}
+ 	optionsShownSet = true;
++#ifdef ARMGBA_NEXTUI_MENU
++	changed = pruneCategories(changed);
++#endif
+ 	return changed;
+ }
+ 
++#ifdef ARMGBA_NEXTUI_MENU
++// NextUI lists every category, even one whose options are all hidden, which then opens on "This
++// category has no options." So NextUI is given only the categories with an option shown, and given
++// the options again when that changes. NextUI rereads its saved options when given them, so the
++// values it had are set again after: changes not yet saved stay.
++static struct retro_core_option_v2_category categoriesShown[COUNT(optionCategories)];
++static bool categoriesShownSet;
++static bool pruning;
++
++// An option that showOptions doesn't list always shows.
++static bool optionShown(const char* key) {
++	for (size_t i = 0; i < optionsShownCount; ++i) {
++		if (!strcmp(optionsShownKeys[i], key)) {
++			return optionsShown[i];
++		}
++	}
++	return true;
++}
++
++static bool categoryHasOption(const char* category) {
++	for (const struct retro_core_option_v2_definition* definition = optionDefinitions; definition->key; ++definition) {
++		if (definition->category_key && !strcmp(definition->category_key, category) && optionShown(definition->key)) {
++			return true;
++		}
++	}
++	return false;
++}
++
++static bool pruneCategories(bool optionsChanged) {
++	if (pruning || coreOptions != &optionsV2) {
++		return optionsChanged;
++	}
++	struct retro_core_option_v2_category wanted[COUNT(optionCategories)] = { { NULL, NULL, NULL } };
++	size_t n = 0;
++	for (const struct retro_core_option_v2_category* category = optionCategories; category->key; ++category) {
++		if (categoryHasOption(category->key)) {
++			wanted[n++] = *category;
++		}
++	}
++	if (categoriesShownSet && !memcmp(wanted, categoriesShown, sizeof(wanted))) {
++		return optionsChanged;
++	}
++	memcpy(categoriesShown, wanted, sizeof(wanted));
++	categoriesShownSet = true;
++	optionsV2.categories = categoriesShown;
++
++	size_t count = 0;
++	while (optionDefinitions[count].key) {
++		++count;
++	}
++	char** values = calloc(count, sizeof(*values));
++	for (size_t i = 0; values && i < count; ++i) {
++		const char* value = option(optionDefinitions[i].key);
++		values[i] = value ? strdup(value) : NULL;
++	}
++	pruning = true;
++	environment(RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2, coreOptions);
++	for (size_t i = 0; values && i < count; ++i) {
++		if (values[i]) {
++			struct retro_variable variable = { optionDefinitions[i].key, values[i] };
++			environment(RETRO_ENVIRONMENT_SET_VARIABLE, &variable);
++			free(values[i]);
++		}
++	}
++	free(values);
++	optionsShownSet = false;
++	showOptions();
++	pruning = false;
++	return true;
++}
++#endif
++
+ // Sets the options again after a list of choices changed. That shows every option, so they are
+ // hidden again.
+ void setOptions(void) {

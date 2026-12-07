@@ -1,6 +1,6 @@
 name: Build
 
-# Builds the universal core and packages armGBA.pak.zip, the single archive
+# Builds the universal core and packages arqGBA.pak.zip, the single archive
 # Pak Store installs on tg5040, tg5050, my355, and h700.
 on:
   pull_request:
@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   universal:
-    name: Universal core (armGBA.pak.zip)
+    name: Universal core (arqGBA.pak.zip)
     # arm64 runs the same linux/arm64 variant of the pinned toolchain image as
     # local builds on Apple Silicon. Free for public repositories.
     runs-on: ubuntu-24.04-arm
@@ -35,7 +35,7 @@ jobs:
         run: |
           version="$(jq -er .version pak.json)"
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "Building armGBA $version"
+          echo "Building arqGBA $version"
 
       # make package also runs scripts/verify-core.sh and asserts the archive
       # layout, so a core that some firmware cannot load fails here.
@@ -46,17 +46,17 @@ jobs:
         run: |
           set -euo pipefail
           {
-            echo "### armGBA ${{ steps.meta.outputs.version }}"
+            echo "### arqGBA ${{ steps.meta.outputs.version }}"
             echo '```'
-            unzip -Z1 build/release/armGBA.pak.zip | sort
+            unzip -Z1 build/release/arqGBA.pak.zip | sort
             echo
-            sha256sum build/universal/armgba_libretro.so build/release/armGBA.pak.zip
+            sha256sum build/universal/armgba_libretro.so build/release/arqGBA.pak.zip
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload armGBA.pak.zip
+      - name: Upload arqGBA.pak.zip
         uses: actions/upload-artifact@v4
         with:
-          name: armGBA-pak-zip
-          path: build/release/armGBA.pak.zip
+          name: arqGBA-pak-zip
+          path: build/release/arqGBA.pak.zip
           if-no-files-found: error
