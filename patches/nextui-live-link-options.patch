@@ -1,0 +1,57 @@
+# Applies the link options as the game runs again after the Options menu closes, without Restart
+# (built with -DARMGBA_NEXTUI_MENU; without it the core is unchanged). Changing Link Mode to
+# Together, Number of Players, a Link Port or Player 2's Game starts or stops the other consoles
+# beside player 1's, which plays on. Not during netplay or a link session, whose peers must keep
+# the same consoles.
+diff --git a/libretro/libretro.c b/libretro/libretro.c
+index 3d3534f..b64375d 100644
+--- a/libretro/libretro.c
++++ b/libretro/libretro.c
+@@ -1695,7 +1695,8 @@ static bool runningAsWanted(void) {
+ 	return same;
+ }
+ 
+-// Restart takes in a change of Link Mode, Number of Players, a Link Port or Player 2's Game.
++// Restart takes in a change of Link Mode, Number of Players, a Link Port or Player 2's Game (with
++// ARMGBA_NEXTUI_MENU, so does leaving the menu: see retro_run).
+ static void applyLinkOptions(void) {
+ 	if (secondFromFrontend || pairFile) {
+ 		return;
+@@ -2667,6 +2668,10 @@ static int xploderClear(uint8_t* flash, size_t size, bool keepGames) {
+ }
+ 
+ static bool cheatRestartDue;
++#ifdef ARMGBA_NEXTUI_MENU
++// A link option changed in the menu; applied as the game runs again.
++static bool linkApplyDue;
++#endif
+ 
+ // Whether the Action Replay loaded is one InterAct sold as a GameShark (the GameShark GBA, and the
+ // GameShark Online, which is the Action Replay Online's program), by its file's name: its ROM
+@@ -5365,6 +5370,12 @@ void retro_run(void) {
+ 		if (actionReplayLoaded && !replayGameGiven && !netplaySeen && playersHere == 1 && strcmp(top ? top : "", replayTried)) {
+ 			cheatRestartDue = true;
+ 		}
++#ifdef ARMGBA_NEXTUI_MENU
++		// Link Mode, Number of Players, a Link Port or Player 2's Game go in as the game runs again,
++		// without Restart: consoles start or stop beside player 1's, which plays on. Not in netplay,
++		// whose peers must keep the same consoles.
++		linkApplyDue = !netplaySeen && !linkSession();
++#endif
+ 	}
+ 	// An import waiting for the app's download of RetroArch's cheat database
+ 	static unsigned importPoll;
+@@ -5380,6 +5391,13 @@ void retro_run(void) {
+ 		cheatRestartDue = false;
+ 		retro_reset();
+ 	}
++#ifdef ARMGBA_NEXTUI_MENU
++	if (linkApplyDue) {
++		linkApplyDue = false;
++		applyLinkOptions();
++		offerLinkNetplay();
++	}
++#endif
+ 	checkBooted();
+ 	showReplayHint();
+ 	frameSkipped = skipThisFrame();

@@ -51,7 +51,7 @@ make clean
 make distclean
 ```
 
-arqGBA builds with CMake. Only the `armgba_libretro` target is built, so the `armulators` submodule (used by arqGBA's standalone SDL app) is not checked out. `make checkout` applies each file in `patches/` to the source, in order, and checks out again when a patch changes. See [Core Options](#core-options) for the one patch.
+arqGBA builds with CMake. Only the `armgba_libretro` target is built, so the `armulators` submodule (used by arqGBA's standalone SDL app) is not checked out. `make checkout` applies each file in `patches/` to the source, in order, and checks out again when a patch changes. See [Core Options](#core-options) and [Live Link Options](#live-link-options) for the patches.
 
 `make package` verifies the core and asserts that `launch.sh`, `default.cfg`, `pak.json`, and `armgba_libretro.so` sit at the archive root.
 
@@ -141,6 +141,14 @@ The pak's core differs from upstream in which options it shows, to suit NextUI's
 - **No empty categories.** A category with no option for the loaded game is left out of the menu, rather than opening on "This category has no options."
 
 [`patches/nextui-options-menu.patch`](patches/nextui-options-menu.patch) makes these changes. It's applied to the arqGBA source at checkout and takes effect only in builds with `-DARMGBA_NEXTUI_MENU`, which the Makefile sets. It changes only which options are listed, not what they do, so saves, save states, and Netplay are unaffected.
+
+## Live Link Options
+
+Upstream, a change to Link Mode, Number of Players, a link port, or Player 2's Game takes effect only on Restart. Here it takes effect as soon as you close the menu and the game runs again: setting Link Mode to Together, or raising Number of Players, adds consoles beside player 1's, and lowering it removes them. Player 1's game keeps running; each new console starts its game fresh, and a removed console's save is written first. The Switch Controller Combo still moves controller 1 between the consoles.
+
+During Netplay or a link session, these options still wait for Restart, because every device must run the same consoles.
+
+[`patches/nextui-live-link-options.patch`](patches/nextui-live-link-options.patch) makes this change, also only in builds with `-DARMGBA_NEXTUI_MENU`.
 
 ## Releasing
 
