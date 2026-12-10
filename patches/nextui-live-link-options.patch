@@ -2,12 +2,29 @@
 # (built with -DARMGBA_NEXTUI_MENU; without it the core is unchanged). Changing Link Mode to
 # Together, Number of Players, a Link Port or Player 2's Game starts or stops the other consoles
 # beside player 1's, which plays on. Not during netplay or a link session, whose peers must keep
-# the same consoles.
+# the same consoles. A new GBA Link Port, cable or wireless, plugs in then too.
 diff --git a/libretro/libretro.c b/libretro/libretro.c
-index 3d3534f..b64375d 100644
+index 3d3534f..0f931fe 100644
 --- a/libretro/libretro.c
 +++ b/libretro/libretro.c
-@@ -1695,7 +1695,8 @@ static bool runningAsWanted(void) {
+@@ -1497,8 +1497,16 @@ static void stopOtherGameBoys(void) {
+ 
+ // Plugs the GBA Link Port option's choice into each console: the Wireless Adapter, or the cable
+ // between the consoles here.
++#ifdef ARMGBA_NEXTUI_MENU
++// The GBA Link Port option's value as attachPorts last plugged it in.
++static char portAttached[32];
++#endif
++
+ static void attachPorts(void) {
+ 	const char* value = option("armgba_link_port");
++#ifdef ARMGBA_NEXTUI_MENU
++	snprintf(portAttached, sizeof(portAttached), "%s", value ? value : "");
++#endif
+ 	bool wireless = value && !strcmp(value, "wireless") && (togetherWanted() || separateWanted());
+ 	linkSetWireless(wireless && !gbaTogether);
+ 	for (int i = 0; i < MAX_PLAYERS; ++i) {
+@@ -1695,7 +1703,8 @@ static bool runningAsWanted(void) {
  	return same;
  }
  
@@ -17,7 +34,7 @@ index 3d3534f..b64375d 100644
  static void applyLinkOptions(void) {
  	if (secondFromFrontend || pairFile) {
  		return;
-@@ -2667,6 +2668,10 @@ static int xploderClear(uint8_t* flash, size_t size, bool keepGames) {
+@@ -2667,6 +2676,10 @@ static int xploderClear(uint8_t* flash, size_t size, bool keepGames) {
  }
  
  static bool cheatRestartDue;
@@ -28,7 +45,7 @@ index 3d3534f..b64375d 100644
  
  // Whether the Action Replay loaded is one InterAct sold as a GameShark (the GameShark GBA, and the
  // GameShark Online, which is the Action Replay Online's program), by its file's name: its ROM
-@@ -5365,6 +5370,12 @@ void retro_run(void) {
+@@ -5365,6 +5378,12 @@ void retro_run(void) {
  		if (actionReplayLoaded && !replayGameGiven && !netplaySeen && playersHere == 1 && strcmp(top ? top : "", replayTried)) {
  			cheatRestartDue = true;
  		}
@@ -41,7 +58,7 @@ index 3d3534f..b64375d 100644
  	}
  	// An import waiting for the app's download of RetroArch's cheat database
  	static unsigned importPoll;
-@@ -5380,6 +5391,13 @@ void retro_run(void) {
+@@ -5380,6 +5399,19 @@ void retro_run(void) {
  		cheatRestartDue = false;
  		retro_reset();
  	}
@@ -50,6 +67,12 @@ index 3d3534f..b64375d 100644
 +		linkApplyDue = false;
 +		applyLinkOptions();
 +		offerLinkNetplay();
++		// A new GBA Link Port, cable or wireless, plugs in as Restart plugs it; only when it changed,
++		// so other options don't unplug a link in use.
++		const char* const port = option("armgba_link_port");
++		if (!gameBoy && gba && strcmp(port ? port : "", portAttached)) {
++			attachPorts();
++		}
 +	}
 +#endif
  	checkBooted();
